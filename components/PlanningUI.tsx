@@ -1,7 +1,7 @@
 import { useCallback, useState, type PropsWithChildren } from "react";
 import { useFocusEffect } from "expo-router";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { loadLedger, loadSettings, localMode } from "../services/planning";
+import { loadLedger, loadSettings } from "../services/planning";
 import type { Ledger, Settings } from "../utils/planning";
 
 export function usePlanning() {
@@ -43,11 +43,6 @@ export function Page({ children }: PropsWithChildren) {
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }}
     >
-      {localMode && (
-        <Text style={{ color: "#435351" }}>
-          On-device planning · Team transactions and bills are disconnected.
-        </Text>
-      )}
       {children}
     </ScrollView>
   );
