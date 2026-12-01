@@ -14,7 +14,7 @@ export async function getCategories(): Promise<Category[]> {
 }
 
 // Add a new category
-export async function addCategory(name: string): Promise<Category> {
+export async function addCategory(name: string, categoryType: 'income' | 'expense' | 'both'): Promise<Category> {
   const { data: authData, error: authError } =
     await supabase.auth.getUser();
 
@@ -31,6 +31,7 @@ export async function addCategory(name: string): Promise<Category> {
     .insert({
       user_id: authData.user.id,
       name: name.trim(),
+      category_type: categoryType,
     })
     .select()
     .single();
