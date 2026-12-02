@@ -16,6 +16,9 @@ export default function HistoryScreen() {
   const [saveError, setSaveError] = useState('');
   const [saved, setSaved] = useState(false);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [typeFilter, setTypeFilter] = useState<'all' | 'income' | 'expense'>('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [categoryFilterOpen, setCategoryFilterOpen] = useState(false);
   // Keep the selected month at day one so moving between months cannot skip a month.
   const [month, setMonth] = useState(() => {
     const now = new Date();
@@ -28,6 +31,11 @@ export default function HistoryScreen() {
   // Dates are stored as YYYY-MM-DD, so the prefix identifies the selected local month.
   const monthKey = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`;
   const monthTransactions = transactions.filter((transaction) => transaction.transaction_date.slice(0, 7) === monthKey);
+  // Monthly totals remain for the whole month; these filters affect the list only.
+  const visibleTransactions = monthTransactions.filter((transaction) =>
+    (typeFilter === 'all' || transaction.type.toLowerCase() === typeFilter) &&
+    (categoryFilter === 'all' || transaction.category_id === categoryFilter)
+  );
   const income = monthTransactions.filter((item) => item.type.toLowerCase() === 'income')
     .reduce((total, item) => total + Number(item.amount), 0);
   const expenses = monthTransactions.filter((item) => item.type.toLowerCase() === 'expense')
@@ -123,13 +131,38 @@ export default function HistoryScreen() {
       <Pressable accessibilityRole="button" disabled={loadingCategories} onPress={openDialog} style={styles.button}>
         {loadingCategories ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Add transaction</Text>}
       </Pressable>
+      <Text style={styles.filterTitle}>Filter transactions</Text>
+      <View style={styles.filterRow}>
+        {(['all', 'income', 'expense'] as const).map((type) => (
+          <Pressable key={type} accessibilityRole="radio" accessibilityState={{ checked: typeFilter === type }}
+            onPress={() => setTypeFilter(type)} style={[styles.filterButton, typeFilter === type && styles.filterSelected]}>
+            <Text style={styles.filterText}>{type === 'all' ? 'All types' : type === 'income' ? 'Income' : 'Expense'}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: categoryFilterOpen }}
+        accessibilityLabel={`Category filter: ${categories.find((item) => item.id === categoryFilter)?.name ?? 'All categories'}`}
+        onPress={() => setCategoryFilterOpen((open) => !open)} style={styles.categoryFilter}>
+        <Text style={styles.filterText}>{categories.find((item) => item.id === categoryFilter)?.name ?? 'All categories'}</Text>
+        <Text style={styles.filterText}>{categoryFilterOpen ? '▲' : '▼'}</Text>
+      </Pressable>
+      {categoryFilterOpen ? (
+        <ScrollView nestedScrollEnabled style={styles.filterList} keyboardShouldPersistTaps="handled">
+          {[{ id: 'all', name: 'All categories' }, ...categories].map((category) => (
+            <Pressable key={category.id} accessibilityRole="radio" accessibilityState={{ checked: categoryFilter === category.id }}
+              onPress={() => { setCategoryFilter(category.id); setCategoryFilterOpen(false); }} style={styles.filterOption}>
+              <Text style={styles.filterText}>{category.name}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : null}
       {historyLoading ? <ActivityIndicator style={styles.listStatus} color="#146C73" /> : historyError ? (
         <View><Text accessibilityRole="alert" style={styles.error}>{historyError}</Text>
           <Pressable accessibilityRole="button" onPress={loadHistory} style={styles.retry}><Text style={styles.retryText}>Try again</Text></Pressable>
         </View>
-      ) : monthTransactions.length === 0 ? (
-        <Text style={styles.listStatus}>No transactions for this month. Add one or choose another month.</Text>
-      ) : monthTransactions.map((transaction) => {
+      ) : visibleTransactions.length === 0 ? (
+        <Text style={styles.listStatus}>{monthTransactions.length === 0 ? 'No transactions for this month. Add one or choose another month.' : 'No transactions match these filters.'}</Text>
+      ) : visibleTransactions.map((transaction) => {
         const isIncome = transaction.type.toLowerCase() === 'income';
         const category = categories.find((item) => item.id === transaction.category_id);
         return (
@@ -163,6 +196,14 @@ const styles = StyleSheet.create({
   monthTitle: { fontSize: 18, fontWeight: '600', color: '#19323A' },
   button: { minHeight: 48, backgroundColor: '#146C73', borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 24 },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  filterTitle: { color: '#19323A', fontSize: 16, fontWeight: '600', marginTop: 24, marginBottom: 8 },
+  filterRow: { flexDirection: 'row', gap: 8 },
+  filterButton: { flex: 1, minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: '#CCDAD9', alignItems: 'center', justifyContent: 'center' },
+  filterSelected: { backgroundColor: '#DFF2ED', borderColor: '#146C73' },
+  filterText: { color: '#19323A', fontSize: 14 },
+  categoryFilter: { marginTop: 8, minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: '#CCDAD9', paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  filterList: { maxHeight: 200, backgroundColor: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#CCDAD9', marginTop: 4 },
+  filterOption: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 },
   error: { color: '#B4234C', marginTop: 12 },
   success: { color: '#146C73', marginTop: 12 },
   listStatus: { marginTop: 24, color: '#435351' },
