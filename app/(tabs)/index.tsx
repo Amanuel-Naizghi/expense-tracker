@@ -181,6 +181,18 @@ export default function HomeScreen() {
         </View>
       </View>
 
+      <View style={styles.card}>
+        <TouchableOpacity accessibilityRole="button" style={styles.listItem} onPress={() => router.push("/budget")}>
+          <Text style={styles.viewAll}>Budget details</Text>
+        </TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" style={styles.listItem} onPress={() => router.push("/purchase-preview")}>
+          <Text style={styles.viewAll}>Purchase preview</Text>
+        </TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" style={styles.listItem} onPress={() => router.push("/transaction")}>
+          <Text style={styles.viewAll}>Add transaction</Text>
+        </TouchableOpacity>
+      </View>
+
       {/* Recent Transactions */}
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Recent transactions</Text>

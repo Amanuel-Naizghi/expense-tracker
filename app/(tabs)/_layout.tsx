@@ -83,6 +83,10 @@ export default function TabsLayout() {
           ),
         }}
       />
+      <Tabs.Screen name="settings" options={{
+        title: "Settings",
+        tabBarIcon: ({ focused, size }) => <Ionicons name="settings-outline" size={size} color={focused ? "#007F7A" : "#64748B"} />,
+      }} />
     </Tabs>
   );
 }

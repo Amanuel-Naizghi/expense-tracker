@@ -1,6 +1,6 @@
 # SpendAhead
 
-SpendAhead is a group expense tracker being developed with Expo and React Native for Android. The current screens are placeholders for the team's agreed designs and features.
+SpendAhead is a group expense tracker being developed with Expo and React Native for Android. Planning and budget screens are implemented. The team is developing the remaining screens.
 
 ## Getting started
 
@@ -15,8 +15,16 @@ SpendAhead is a group expense tracker being developed with Expo and React Native
 - `context/`, `schemas/`, `services/`, `utils/`: reserved for shared state, validation, database access and helpers as agreed by the team.
 - `assets/`: app images and icons.
 
-Navigation, feature ownership, database schema and shared interfaces should be confirmed with the team. Supabase is not configured yet; never commit secrets or put a privileged Supabase key in the mobile client. Add team members, attributions, environment requirements, and AI usage documentation before submission.
+The planning screens use the same signed-in Supabase session as the dashboard.
 
-## AI assistance
+## Financial planning (S04, S07, S08)
 
-AI usage will be documented here.
+Open Settings to save opening cash, start date, future payday, safety buffer, and a default monthly budget. Home opens a read-only purchase preview and monthly budget details. A monthly override takes precedence over the default. Amounts are stored as integer CAD cents. Available funds deduct unpaid bills due before payday (including overdue bills) and the buffer from posted cash. The allowance rounds down over the calendar days from today up to, but excluding, payday.
+
+### Shared Supabase integration
+
+1. Configure `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY` with the team project's URL and public client key before starting Expo.
+2. Apply `supabase/planning.sql` once to create the per-user planning tables and policies. Then apply `supabase/planning-ledger.sql` to read transactions and bills together under the signed-in user's permissions.
+3. The ledger treats each bill's `next_due_date` as its next unpaid occurrence. When recording a bill payment, the bill workflow must advance that date or remove a completed one-time bill to avoid reserving it again.
+
+Run `node --test tests/planning.test.mjs` with Node 24+ for calculation tests. Run `npx tsc --noEmit` and `npx expo export --platform android` to check types and bundle the Android app. AI assistance was used to implement the planning screens, financial calculations, integration code and tests.
