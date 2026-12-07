@@ -16,6 +16,9 @@ type Props = {
   onCancel: () => void;
   onSave: (values: TransactionFormValues) => void;
   onAddCategory: (name: string, type: TransactionFormValues['type']) => Promise<Category>;
+  initialTransaction?: import('../types/database.types').Transaction | null;
+  linkedBill?: boolean;
+  onDelete?: () => void;
 };
 
 type FieldErrors = Partial<Record<keyof TransactionFormValues, string>>;
@@ -32,7 +35,7 @@ function initialValues(): TransactionFormValues {
   return { type: 'expense', amount: '', category_id: '', transaction_date: today(), note: '' };
 }
 
-export default function TransactionDialog({ visible, categories, saving, saveError, onCancel, onSave, onAddCategory }: Props) {
+export default function TransactionDialog({ visible, categories, saving, saveError, onCancel, onSave, onAddCategory, initialTransaction, linkedBill = false, onDelete }: Props) {
   const [values, setValues] = useState<TransactionFormValues>(initialValues);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [categoryOpen, setCategoryOpen] = useState(false);
@@ -51,14 +54,20 @@ export default function TransactionDialog({ visible, categories, saving, saveErr
   // Each new opening starts a fresh entry; cancelling never saves it.
   useEffect(() => {
     if (visible) {
-      setValues(initialValues());
+      setValues(initialTransaction ? {
+        type: initialTransaction.type.toLowerCase() === 'income' ? 'income' : 'expense',
+        amount: String(initialTransaction.amount),
+        category_id: initialTransaction.category_id ?? '',
+        transaction_date: initialTransaction.transaction_date,
+        note: initialTransaction.note ?? '',
+      } : initialValues());
       setErrors({});
       setCategoryOpen(false);
       setAddingCategory(false);
       setCategoryName('');
       setCategoryError('');
     }
-  }, [visible]);
+  }, [visible, initialTransaction]);
 
   function update<K extends keyof TransactionFormValues>(field: K, value: TransactionFormValues[K]) {
     setValues((previous) => ({ ...previous, [field]: value }));
@@ -131,10 +140,11 @@ export default function TransactionDialog({ visible, categories, saving, saveErr
       <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.dialog} accessibilityViewIsModal>
-            <Text style={styles.title}>Add transaction</Text>
+            <Text style={styles.title}>{initialTransaction ? 'Edit transaction' : 'Add transaction'}</Text>
+            {linkedBill ? <Text style={styles.supporting}>This expense is linked to a bill. Delete it to reopen the bill; editing is unavailable.</Text> : null}
             <View style={styles.typeRow}>
               {(['expense', 'income'] as const).map((type) => (
-                <Pressable key={type} disabled={saving || categorySaving} accessibilityRole="radio" accessibilityState={{ checked: values.type === type, disabled: saving || categorySaving }}
+                <Pressable key={type} disabled={saving || categorySaving || linkedBill} accessibilityRole="radio" accessibilityState={{ checked: values.type === type, disabled: saving || categorySaving || linkedBill }}
                   onPress={() => changeType(type)} style={[styles.typeButton, values.type === type && (type === 'expense' ? styles.expenseSelected : styles.selected)]}>
                   <Text style={[styles.typeText, values.type === type && type === 'expense' && styles.expenseText]}>{type === 'expense' ? 'Expense' : 'Income'}</Text>
                 </Pressable>
@@ -142,7 +152,7 @@ export default function TransactionDialog({ visible, categories, saving, saveErr
             </View>
             <Text style={styles.label}>Amount (CAD)</Text>
             <TextInput ref={amountRef} accessibilityLabel="Amount in Canadian dollars" keyboardType="decimal-pad"
-              editable={!saving} value={values.amount} onChangeText={(value) => update('amount', value)} placeholder="0.00"
+              editable={!saving && !linkedBill} value={values.amount} onChangeText={(value) => update('amount', value)} placeholder="0.00"
               style={[styles.input, errors.amount && styles.invalid]} />
             {errors.amount ? <Text accessibilityRole="alert" style={styles.error}>{errors.amount}</Text> : null}
 
@@ -150,7 +160,7 @@ export default function TransactionDialog({ visible, categories, saving, saveErr
             {availableCategories.length ? (
               <View>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Category: ${selectedCategory?.name ?? 'Select a category'}`}
-                  accessibilityState={{ expanded: categoryOpen, disabled: saving }} disabled={saving}
+                  accessibilityState={{ expanded: categoryOpen, disabled: saving || linkedBill }} disabled={saving || linkedBill}
                   onPress={() => setCategoryOpen((open) => !open)} style={[styles.categorySelector, errors.category_id && styles.invalid]}>
                   <Text style={styles.categoryText}>{selectedCategory?.name ?? 'Select a category'}</Text>
                   <Text style={styles.categoryText}>{categoryOpen ? '▲' : '▼'}</Text>
@@ -186,25 +196,26 @@ export default function TransactionDialog({ visible, categories, saving, saveErr
                 </Pressable>
               </View>
             ) : (
-              <Pressable accessibilityRole="button" disabled={saving} onPress={() => { setAddingCategory(true); setCategoryOpen(false); }} style={styles.categoryAction}>
+              <Pressable accessibilityRole="button" disabled={saving || linkedBill} onPress={() => { setAddingCategory(true); setCategoryOpen(false); }} style={styles.categoryAction}>
                 <Text style={styles.typeText}>+ Add category</Text>
               </Pressable>
             )}
 
             <Text style={styles.label}>Date (YYYY-MM-DD)</Text>
-            <TextInput editable={!saving} accessibilityLabel="Date in year-month-day format" value={values.transaction_date}
+            <TextInput editable={!saving && !linkedBill} accessibilityLabel="Date in year-month-day format" value={values.transaction_date}
               onChangeText={(value) => update('transaction_date', value)} placeholder="YYYY-MM-DD"
               style={[styles.input, errors.transaction_date && styles.invalid]} />
             {errors.transaction_date ? <Text accessibilityRole="alert" style={styles.error}>{errors.transaction_date}</Text> : null}
 
             <Text style={styles.label}>Note (optional)</Text>
-            <TextInput editable={!saving} accessibilityLabel="Note, optional" value={values.note} onChangeText={(value) => update('note', value)}
+            <TextInput editable={!saving && !linkedBill} accessibilityLabel="Note, optional" value={values.note} onChangeText={(value) => update('note', value)}
               placeholder="Add a note" style={styles.input} />
 
             {saveError ? <Text accessibilityRole="alert" style={styles.error}>{saveError}</Text> : null}
-            <Pressable accessibilityRole="button" disabled={saving || categorySaving} onPress={save} style={[styles.save, values.type === 'expense' && styles.expenseSave]}>
-              {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>Save transaction</Text>}
-            </Pressable>
+            {!linkedBill ? <Pressable accessibilityRole="button" disabled={saving || categorySaving} onPress={save} style={[styles.save, values.type === 'expense' && styles.expenseSave]}>
+              {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>{initialTransaction ? 'Save changes' : 'Save transaction'}</Text>}
+            </Pressable> : null}
+            {initialTransaction && onDelete ? <Pressable accessibilityRole="button" disabled={saving || categorySaving} onPress={onDelete} style={styles.cancel}><Text style={styles.error}>Delete transaction</Text></Pressable> : null}
             <Pressable accessibilityRole="button" disabled={saving || categorySaving} onPress={onCancel} style={styles.cancel}>
               <Text style={styles.cancelText}>Cancel</Text>
             </Pressable>

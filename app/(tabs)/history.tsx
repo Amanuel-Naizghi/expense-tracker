@@ -1,14 +1,17 @@
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import TransactionDialog from '../../components/TransactionDialog';
 import type { TransactionFormValues } from '../../schemas/transaction';
 import { addCategory, getCategories } from '../../services/categoryService';
-import { addTransaction, getTransactions } from '../../services/transactionService';
+import { addTransaction, deleteTransaction, getTransactions, updateTransaction } from '../../services/transactionService';
+import { getBillPayments } from '../../services/billService';
 import type { Category, Transaction } from '../../types/database.types';
 
 export default function HistoryScreen() {
   const [visible, setVisible] = useState(false);
+  const [editing, setEditing] = useState<Transaction | null>(null);
+  const [linkedBill, setLinkedBill] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -65,13 +68,15 @@ export default function HistoryScreen() {
     return () => { requestRef.current += 1; };
   }, [loadHistory]));
 
-  async function openDialog() {
+  async function openDialog(transaction: Transaction | null = null) {
     setLoadError('');
     setSaved(false);
     setLoadingCategories(true);
     try {
-      const availableCategories = await getCategories();
+      const [availableCategories, payments] = await Promise.all([getCategories(), transaction ? getBillPayments() : Promise.resolve([])]);
       setCategories(availableCategories);
+      setEditing(transaction);
+      setLinkedBill(!!transaction && payments.some((payment) => payment.transaction_id === transaction.id));
       setSaveError('');
       setVisible(true);
     } catch {
@@ -88,13 +93,15 @@ export default function HistoryScreen() {
     setSaving(true);
     setSaveError('');
     try {
-      await addTransaction({
+      const input = {
         type: values.type,
         amount: Number(values.amount),
         category_id: values.category_id,
         transaction_date: values.transaction_date,
         note: values.note || null, // Store an empty optional note as null.
-      });
+      };
+      if (editing) await updateTransaction(editing.id, input);
+      else await addTransaction(input);
       setVisible(false);
       setSaved(true);
       void loadHistory();
@@ -104,6 +111,33 @@ export default function HistoryScreen() {
       savingRef.current = false;
       setSaving(false);
     }
+  }
+
+  function confirmDelete() {
+    if (!editing || savingRef.current) return;
+    const transaction = editing;
+    Alert.alert('Delete transaction?', linkedBill
+      ? 'This expense is linked to a bill. Deleting it will reopen that bill occurrence.'
+      : 'This transaction will be deleted.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: async () => {
+        if (savingRef.current) return;
+        savingRef.current = true;
+        setSaving(true);
+        setSaveError('');
+        try {
+          await deleteTransaction(transaction.id);
+          setVisible(false);
+          setSaved(false);
+          void loadHistory();
+        } catch {
+          setSaveError('Could not delete the transaction. Please try again.');
+        } finally {
+          savingRef.current = false;
+          setSaving(false);
+        }
+      } },
+    ]);
   }
 
   async function createCategory(name: string, type: TransactionFormValues['type']) {
@@ -128,7 +162,7 @@ export default function HistoryScreen() {
       </View>
       {saved ? <Text accessibilityRole="alert" style={styles.success}>Transaction saved.</Text> : null}
       {loadError ? <Text accessibilityRole="alert" style={styles.error}>{loadError}</Text> : null}
-      <Pressable accessibilityRole="button" disabled={loadingCategories} onPress={openDialog} style={styles.button}>
+      <Pressable accessibilityRole="button" disabled={loadingCategories} onPress={() => openDialog()} style={styles.button}>
         {loadingCategories ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Add transaction</Text>}
       </Pressable>
       <Text style={styles.filterTitle}>Filter transactions</Text>
@@ -166,7 +200,7 @@ export default function HistoryScreen() {
         const isIncome = transaction.type.toLowerCase() === 'income';
         const category = categories.find((item) => item.id === transaction.category_id);
         return (
-          <View key={transaction.id} style={styles.card}>
+          <Pressable key={transaction.id} accessibilityRole="button" accessibilityLabel={`View transaction ${transaction.note || category?.name || (isIncome ? 'Income' : 'Expense')}`} disabled={loadingCategories} onPress={() => openDialog(transaction)} style={styles.card}>
             <View style={styles.details}>
               <Text style={styles.cardTitle}>{transaction.note || category?.name || (isIncome ? 'Income' : 'Expense')}</Text>
               <Text style={styles.description}>{category?.name ?? 'Uncategorized'} · {transaction.transaction_date}</Text>
@@ -174,12 +208,13 @@ export default function HistoryScreen() {
             <Text style={[styles.amount, { color: isIncome ? '#146C73' : '#A52C48' }]}>
               {isIncome ? '+' : '−'}{currency(Number(transaction.amount))}
             </Text>
-          </View>
+          </Pressable>
         );
       })}
       </ScrollView>
       <TransactionDialog visible={visible} categories={categories} saving={saving} saveError={saveError}
-        onCancel={() => setVisible(false)} onSave={saveTransaction} onAddCategory={createCategory} />
+        onCancel={() => setVisible(false)} onSave={saveTransaction} onAddCategory={createCategory}
+        initialTransaction={editing} linkedBill={linkedBill} onDelete={editing ? confirmDelete : undefined} />
     </View>
   );
 }
