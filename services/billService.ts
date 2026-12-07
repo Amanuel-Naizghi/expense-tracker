@@ -1,6 +1,23 @@
 import { supabase } from "../utils/supabase";
 import type { Bill } from "../types/database.types";
 
+export interface BillPayment {
+  bill_id: string;
+  due_date: string;
+  transaction_id: string;
+}
+
+export async function getBillPayments(): Promise<BillPayment[]> {
+  const { data, error } = await supabase.from('bill_payments').select('bill_id, due_date, transaction_id');
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function payBill(id: string, dueDate: string): Promise<void> {
+  const { error } = await supabase.rpc('pay_bill', { p_bill_id: id, p_due_date: dueDate });
+  if (error) throw error;
+}
+
 type BillInput = Omit<Bill, "id" | "user_id">;
 
 // Get all bills
@@ -90,17 +107,8 @@ export async function updateBill(
 
 // Delete a bill
 export async function deleteBill(id: string): Promise<void> {
-  const { data, error } = await supabase
-    .from("bills")
-    .delete()
-    .eq("id", id)
-    .select("id");
-
+  const { error } = await supabase.rpc('delete_bill_with_expenses', { p_bill_id: id });
   if (error) throw error;
-
-  if (!data?.length) {
-    throw new Error("Bill not found or access denied");
-  }
 }
 
 // Get upcoming bills within a date range

@@ -2,6 +2,7 @@ export interface Category {
   id: string;
   user_id: string;
   name: string;
+  category_type: 'income' | 'expense' | 'both' | null;
 }
 
 export interface Transaction {

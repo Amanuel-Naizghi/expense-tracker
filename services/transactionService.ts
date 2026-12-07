@@ -87,17 +87,8 @@ export async function updateTransaction(
 export async function deleteTransaction(
   id: string
 ): Promise<void> {
-  const { data, error } = await supabase
-    .from("transactions")
-    .delete()
-    .eq("id", id)
-    .select("id");
-
+  const { error } = await supabase.rpc('delete_transaction_with_bill_reopen', { p_transaction_id: id });
   if (error) throw error;
-
-  if (!data?.length) {
-    throw new Error("Transaction not found or access denied");
-  }
 }
 
 // Get transactions within a date range
