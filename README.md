@@ -29,6 +29,14 @@ Open Settings to save opening cash, start date, future payday, safety buffer, an
 
 Run `node --test tests/planning.test.mjs` with Node 24+ for calculation tests. Run `npx tsc --noEmit` and `npx expo export --platform android` to check types and bundle the Android app.
 
+## Scope changes and current limitations
+
+Phase 2 described an offline, account-free application with device-only storage. The implementation instead uses Supabase and requires users to sign in.
+
+The current Home screen provides financial summaries and links to planning features, but does not yet show the full allowance and budget summary from the Phase 2 mockup. The Bills screen does not yet show a reserve summary. Bill-linked expenses cannot be edited directly, and a bill's schedule cannot be changed after it has payment history.
+
+Some planned interactions and visual details may differ from the Phase 2 mockups. These limitations describe the current implementation and are not necessarily final scope reductions.
+
 ## AI usage
 
 The group used AI assistance for testing and for styling some of the repetitive UI elements across project screens. AI also assisted with related database scripts and tests.
