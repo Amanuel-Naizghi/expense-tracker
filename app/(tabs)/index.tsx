@@ -16,6 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { getDashboardData } from "../../services/dashboardService";
 import { useTransactionRefresh } from '../../context/transactionRefresh';
 import { supabase } from "../../utils/supabase";
+import GlobalTransactionAction from '../../components/GlobalTransactionAction';
 
 type DashboardData = Awaited<ReturnType<typeof getDashboardData>>;
 
@@ -190,9 +191,7 @@ export default function HomeScreen() {
         <TouchableOpacity accessibilityRole="button" style={styles.listItem} onPress={() => router.push("/purchase-preview")}>
           <Text style={styles.viewAll}>Purchase preview</Text>
         </TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" style={styles.listItem} onPress={() => router.push("/transaction")}>
-          <Text style={styles.viewAll}>Add transaction</Text>
-        </TouchableOpacity>
+        <GlobalTransactionAction label="Add transaction" onSaved={loadDashboard} />
       </View>
 
       {/* Recent Transactions */}

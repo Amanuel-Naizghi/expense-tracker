@@ -7,7 +7,7 @@ import { addTransaction } from '../services/transactionService';
 import type { Category } from '../types/database.types';
 import type { TransactionFormValues } from '../schemas/transaction';
 
-export default function GlobalTransactionAction({ onSaved }: { onSaved: () => void }) {
+export default function GlobalTransactionAction({ onSaved, label }: { onSaved: () => void; label?: string }) {
   const [visible, setVisible] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(false);
@@ -56,8 +56,8 @@ export default function GlobalTransactionAction({ onSaved }: { onSaved: () => vo
 
   return <>
     <Pressable accessibilityRole="button" accessibilityLabel="Add transaction" disabled={loading} onPress={open}
-      style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
-      {loading ? <ActivityIndicator color="#007F7A" /> : <Ionicons name="add" size={28} color="#007F7A" />}
+      style={label ? { minHeight: 48, justifyContent: 'center' } : { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
+      {loading ? <ActivityIndicator color="#007F7A" /> : label ? <Text style={{ color: '#008577', fontWeight: '600' }}>{label}</Text> : <Ionicons name="add" size={28} color="#007F7A" />}
     </Pressable>
     <TransactionDialog visible={visible} categories={categories} saving={saving} saveError={saveError}
       onCancel={() => setVisible(false)} onSave={save} onAddCategory={createCategory} />
