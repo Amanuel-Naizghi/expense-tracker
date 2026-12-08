@@ -27,4 +27,8 @@ Open Settings to save opening cash, start date, future payday, safety buffer, an
 2. Apply `supabase/planning.sql` once to create the per-user planning tables and policies. Then apply `supabase/planning-ledger.sql` to read transactions and bills together under the signed-in user's permissions.
 3. The ledger treats each bill's `next_due_date` as its next unpaid occurrence. When recording a bill payment, the bill workflow must advance that date or remove a completed one-time bill to avoid reserving it again.
 
-Run `node --test tests/planning.test.mjs` with Node 24+ for calculation tests. Run `npx tsc --noEmit` and `npx expo export --platform android` to check types and bundle the Android app. AI assistance was used to implement the planning screens, financial calculations, integration code and tests.
+Run `node --test tests/planning.test.mjs` with Node 24+ for calculation tests. Run `npx tsc --noEmit` and `npx expo export --platform android` to check types and bundle the Android app.
+
+## AI usage
+
+The group used AI assistance for testing and for styling some of the repetitive UI elements across project screens. AI also assisted with related database scripts and tests.
