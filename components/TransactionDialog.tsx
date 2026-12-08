@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import {
   ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView,
   StyleSheet, Text, TextInput, View,
@@ -39,6 +40,7 @@ export default function TransactionDialog({ visible, categories, saving, saveErr
   const [values, setValues] = useState<TransactionFormValues>(initialValues);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [categoryOpen, setCategoryOpen] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
   const [addingCategory, setAddingCategory] = useState(false);
   const [categoryName, setCategoryName] = useState('');
   const [categoryError, setCategoryError] = useState('');
@@ -63,6 +65,7 @@ export default function TransactionDialog({ visible, categories, saving, saveErr
       } : initialValues());
       setErrors({});
       setCategoryOpen(false);
+      setShowDatePicker(false);
       setAddingCategory(false);
       setCategoryName('');
       setCategoryError('');
@@ -201,10 +204,26 @@ export default function TransactionDialog({ visible, categories, saving, saveErr
               </Pressable>
             )}
 
-            <Text style={styles.label}>Date (YYYY-MM-DD)</Text>
-            <TextInput editable={!saving && !linkedBill} accessibilityLabel="Date in year-month-day format" value={values.transaction_date}
-              onChangeText={(value) => update('transaction_date', value)} placeholder="YYYY-MM-DD"
-              style={[styles.input, errors.transaction_date && styles.invalid]} />
+            <Text style={styles.label}>Date</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Date: ${values.transaction_date}`}
+              accessibilityState={{ disabled: saving || linkedBill }} disabled={saving || linkedBill}
+              onPress={() => setShowDatePicker(true)} style={[styles.dateButton, errors.transaction_date && styles.invalid]}>
+              <Text style={styles.categoryText}>{values.transaction_date}</Text>
+            </Pressable>
+            {showDatePicker ? <DateTimePicker
+              value={new Date(Number(values.transaction_date.slice(0, 4)), Number(values.transaction_date.slice(5, 7)) - 1, Number(values.transaction_date.slice(8, 10)))}
+              mode="date"
+              onChange={(event, selectedDate) => {
+                if (Platform.OS === 'android') setShowDatePicker(false);
+                if (event.type === 'dismissed' || !selectedDate) return;
+                // Keep the selected calendar day in local time, without a UTC conversion.
+                const year = selectedDate.getFullYear();
+                const month = String(selectedDate.getMonth() + 1).padStart(2, '0');
+                const day = String(selectedDate.getDate()).padStart(2, '0');
+                update('transaction_date', `${year}-${month}-${day}`);
+              }}
+            /> : null}
+            {showDatePicker && Platform.OS === 'ios' ? <Pressable accessibilityRole="button" onPress={() => setShowDatePicker(false)} style={styles.cancel}><Text style={styles.cancelText}>Done</Text></Pressable> : null}
             {errors.transaction_date ? <Text accessibilityRole="alert" style={styles.error}>{errors.transaction_date}</Text> : null}
 
             <Text style={styles.label}>Note (optional)</Text>
@@ -239,6 +258,7 @@ const styles = StyleSheet.create({
   typeText: { color: '#146C73', fontSize: 16, fontWeight: '600' },
   label: { color: '#19323A', fontSize: 14, fontWeight: '600', marginTop: 16, marginBottom: 8 },
   input: { borderColor: '#CCDAD9', borderWidth: 1, borderRadius: 10, minHeight: 48, paddingHorizontal: 12, fontSize: 16, color: '#19323A' },
+  dateButton: { borderColor: '#CCDAD9', borderWidth: 1, borderRadius: 10, minHeight: 48, paddingHorizontal: 12, justifyContent: 'center' },
   invalid: { borderColor: '#B4234C' },
   error: { color: '#B4234C', marginTop: 6 },
   categorySelector: { minHeight: 48, borderWidth: 1, borderColor: '#CCDAD9', borderRadius: 10, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

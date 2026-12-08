@@ -7,6 +7,12 @@ export interface BillPayment {
   transaction_id: string;
 }
 
+// A bill is unpaid only when its currently due occurrence has no payment.
+export function excludePaidOccurrences(bills: Bill[], payments: BillPayment[]): Bill[] {
+  const paid = new Set(payments.map((payment) => `${payment.bill_id}:${payment.due_date}`));
+  return bills.filter((bill) => !paid.has(`${bill.id}:${bill.next_due_date}`));
+}
+
 export async function getBillPayments(): Promise<BillPayment[]> {
   const { data, error } = await supabase.from('bill_payments').select('bill_id, due_date, transaction_id');
   if (error) throw error;
@@ -116,29 +122,29 @@ export async function getUpcomingBills(
   startDate: string,
   endDate: string
 ): Promise<Bill[]> {
-  const { data, error } = await supabase
+  const [result, payments] = await Promise.all([supabase
     .from("bills")
     .select("*")
     .gte("next_due_date", startDate)
     .lte("next_due_date", endDate)
-    .order("next_due_date", { ascending: true });
+    .order("next_due_date", { ascending: true }), getBillPayments()]);
 
-  if (error) throw error;
+  if (result.error) throw result.error;
 
-  return data ?? [];
+  return excludePaidOccurrences(result.data ?? [], payments);
 }
 
 // Get overdue bills based on their due date
 export async function getOverdueBills(
   today: string
 ): Promise<Bill[]> {
-  const { data, error } = await supabase
+  const [result, payments] = await Promise.all([supabase
     .from("bills")
     .select("*")
     .lt("next_due_date", today)
-    .order("next_due_date", { ascending: true });
+    .order("next_due_date", { ascending: true }), getBillPayments()]);
 
-  if (error) throw error;
+  if (result.error) throw result.error;
 
-  return data ?? [];
+  return excludePaidOccurrences(result.data ?? [], payments);
 }
