@@ -1,8 +1,9 @@
 import { useCallback, useState, type PropsWithChildren } from "react";
 import { useFocusEffect } from "expo-router";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { loadLedger, loadSettings } from "../services/planning";
-import type { Ledger, Settings } from "../utils/planning";
+import { localDate, type Ledger, type Settings } from "../utils/planning";
 
 export function usePlanning() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -58,9 +59,26 @@ export function Field({
   onChange: (v: string) => void;
   date?: boolean;
 }) {
+  const [showPicker, setShowPicker] = useState(false);
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const parsedDate = parts ? new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])) : null;
+  const pickerDate = parsedDate && localDate(parsedDate) === value ? parsedDate : new Date();
   return (
     <View style={{ gap: 4 }}>
       <Text style={{ fontWeight: "600" }}>{label}</Text>
+      {date && Platform.OS !== 'web' ? (
+        <>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value || 'Select a date'}`}
+            onPress={() => setShowPicker(true)} style={{ borderWidth: 1, borderColor: '#809592', padding: 12, minHeight: 48, borderRadius: 8, backgroundColor: 'white', justifyContent: 'center' }}>
+            <Text>{value || 'Select a date'}</Text>
+          </Pressable>
+          {showPicker ? <DateTimePicker value={pickerDate} mode="date" onChange={(event, selectedDate) => {
+            if (Platform.OS === 'android') setShowPicker(false);
+            if (event.type !== 'dismissed' && selectedDate) onChange(localDate(selectedDate));
+          }} /> : null}
+          {showPicker && Platform.OS === 'ios' ? <Pressable accessibilityRole="button" onPress={() => setShowPicker(false)} style={{ minHeight: 48, justifyContent: 'center' }}><Text>Done</Text></Pressable> : null}
+        </>
+      ) : (
       <TextInput
         accessibilityLabel={label}
         value={value}
@@ -76,6 +94,7 @@ export function Field({
           backgroundColor: "white",
         }}
       />
+      )}
     </View>
   );
 }

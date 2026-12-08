@@ -118,6 +118,15 @@ export async function updateBill(
   return data;
 }
 
+// The database locks the bill while checking whether its schedule can change.
+export async function editBill(id: string, bill: Pick<Bill, 'name' | 'amount' | 'next_due_date' | 'repeat_interval'>): Promise<void> {
+  const { error } = await supabase.rpc('edit_bill', {
+    p_bill_id: id, p_name: bill.name, p_amount: bill.amount,
+    p_due_date: bill.next_due_date, p_repeat_interval: bill.repeat_interval,
+  });
+  if (error) throw error;
+}
+
 // Delete a bill
 export async function deleteBill(id: string): Promise<void> {
   const { error } = await supabase.rpc('delete_bill_with_expenses', { p_bill_id: id });

@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { addBill, deleteBill, getBillPayments, getBills, payBill, type BillPayment } from '../../services/billService';
+import { addBill, deleteBill, editBill, getBillPayments, getBills, payBill, type BillPayment } from '../../services/billService';
 import { billSchema } from '../../schemas/bill';
 import type { Bill } from '../../types/database.types';
 
@@ -18,6 +18,8 @@ export default function BillsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState<Bill | null>(null);
+  const hasPaymentHistory = !!editing && payments.some((payment) => payment.bill_id === editing.id);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [form, setForm] = useState<{ name: string; amount: string; next_due_date: string; repeat_interval: 'once' | 'weekly' | 'monthly' | 'yearly' }>({ name: '', amount: '', next_due_date: '', repeat_interval: 'once' });
   const [formErrors, setFormErrors] = useState<Partial<Record<keyof typeof form, string>>>({});
@@ -92,7 +94,11 @@ export default function BillsScreen() {
     setSaving(true);
     setSaveError('');
     try {
-      await addBill({ ...result.data, amount: Number(result.data.amount), category_id: null });
+      if (editing) {
+        await editBill(editing.id, { ...result.data, amount: Number(result.data.amount) });
+      } else {
+        await addBill({ ...result.data, amount: Number(result.data.amount), category_id: null });
+      }
       setShowForm(false);
       void loadBills();
     } catch {
@@ -103,8 +109,14 @@ export default function BillsScreen() {
     }
   }
 
-  function openForm() {
-    setForm({ name: '', amount: '', next_due_date: '', repeat_interval: 'once' });
+  function openForm(bill: Bill | null = null) {
+    setEditing(bill);
+    setForm(bill ? {
+      name: bill.name,
+      amount: String(bill.amount),
+      next_due_date: bill.next_due_date,
+      repeat_interval: bill.repeat_interval as 'once' | 'weekly' | 'monthly' | 'yearly',
+    } : { name: '', amount: '', next_due_date: '', repeat_interval: 'once' });
     setFormErrors({});
     setSaveError('');
     setShowDatePicker(false);
@@ -115,7 +127,7 @@ export default function BillsScreen() {
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.title}>Upcoming bills</Text>
       <Text style={styles.subtitle}>Your bills, ordered by due date.</Text>
-      <Pressable accessibilityRole="button" onPress={openForm} style={styles.button}><Text style={styles.buttonText}>Add a bill</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => openForm()} style={styles.button}><Text style={styles.buttonText}>Add a bill</Text></Pressable>
       {loading ? <ActivityIndicator style={styles.status} color="#146C73" /> : error ? (
         <View>
           <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
@@ -136,8 +148,13 @@ export default function BillsScreen() {
                 <Text style={styles.retryText}>Mark paid</Text>
               </Pressable>
             ) : null}
+            {!(bill.repeat_interval === 'once' && payments.some((payment) => payment.bill_id === bill.id && payment.due_date === bill.next_due_date)) ? (
+              <Pressable accessibilityRole="button" disabled={working} onPress={() => openForm(bill)} style={styles.action}>
+                <Text style={styles.retryText}>Edit bill</Text>
+              </Pressable>
+            ) : null}
             <Pressable accessibilityRole="button" disabled={working} onPress={() => confirmDeletion(bill)} style={styles.action}>
-              <Text style={styles.error}>Delete bill</Text>
+              <Text style={styles.deleteText}>Delete bill</Text>
             </Pressable>
           </View>
           <Text style={styles.amount}>{currency(Number(bill.amount))}</Text>
@@ -147,7 +164,8 @@ export default function BillsScreen() {
         <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
             <View style={styles.dialog} accessibilityViewIsModal>
-              <Text style={styles.title}>Add a bill</Text>
+              <Text style={styles.title}>{editing ? 'Edit bill' : 'Add a bill'}</Text>
+              {editing ? <Text style={styles.subtitle}>Changes apply to this bill going forward. Existing payment expenses are unchanged.</Text> : null}
               {([
                 ['name', 'Bill name', 'default'],
                 ['amount', 'Amount (CAD)', 'decimal-pad'],
@@ -162,7 +180,7 @@ export default function BillsScreen() {
               ))}
               <Text style={styles.label}>Due date</Text>
               <Pressable accessibilityRole="button" accessibilityLabel={`Due date: ${form.next_due_date || 'Select a date'}`}
-                disabled={saving} onPress={() => setShowDatePicker(true)} style={styles.dateButton}>
+                disabled={saving || hasPaymentHistory} accessibilityState={{ disabled: saving || hasPaymentHistory }} onPress={() => setShowDatePicker(true)} style={styles.dateButton}>
                 <Text style={styles.repeatText}>{form.next_due_date || 'Select a date'}</Text>
               </Pressable>
               {formErrors.next_due_date ? <Text accessibilityRole="alert" style={styles.error}>{formErrors.next_due_date}</Text> : null}
@@ -184,16 +202,17 @@ export default function BillsScreen() {
               <Text style={styles.label}>Repeat</Text>
               <View style={styles.repeatRow}>
                 {(['once', 'weekly', 'monthly', 'yearly'] as const).map((interval) => (
-                  <Pressable key={interval} accessibilityRole="radio" accessibilityState={{ checked: form.repeat_interval === interval, disabled: saving }}
-                    disabled={saving} onPress={() => setForm((previous) => ({ ...previous, repeat_interval: interval }))}
+                  <Pressable key={interval} accessibilityRole="radio" accessibilityState={{ checked: form.repeat_interval === interval, disabled: saving || hasPaymentHistory }}
+                    disabled={saving || hasPaymentHistory} onPress={() => setForm((previous) => ({ ...previous, repeat_interval: interval }))}
                     style={[styles.repeatOption, form.repeat_interval === interval && styles.repeatSelected]}>
                     <Text style={styles.repeatText}>{interval.charAt(0).toUpperCase() + interval.slice(1)}</Text>
                   </Pressable>
                 ))}
               </View>
+              {hasPaymentHistory ? <Text style={styles.subtitle}>The schedule cannot be changed because this bill has payment history.</Text> : null}
               {saveError ? <Text accessibilityRole="alert" style={styles.error}>{saveError}</Text> : null}
               <Pressable accessibilityRole="button" disabled={saving} onPress={saveBill} style={styles.button}>
-                {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Save bill</Text>}
+                {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{editing ? 'Save changes' : 'Save bill'}</Text>}
               </Pressable>
               <Pressable accessibilityRole="button" disabled={saving} onPress={() => setShowForm(false)} style={styles.retry}>
                 <Text style={styles.retryText}>Cancel</Text>
@@ -216,6 +235,7 @@ const styles = StyleSheet.create({
   retry: { minHeight: 48, justifyContent: 'center' },
   retryText: { color: '#146C73', fontWeight: '600' },
   action: { minHeight: 48, justifyContent: 'center' },
+  deleteText: { color: '#B4234C', fontWeight: '600' },
   card: { backgroundColor: '#fff', borderRadius: 14, padding: 16, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   details: { flex: 1 },
   billName: { color: '#19323A', fontSize: 16, fontWeight: '600', marginBottom: 4 },
