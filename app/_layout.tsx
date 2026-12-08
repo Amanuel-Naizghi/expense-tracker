@@ -23,7 +23,12 @@ export default function RootLayout() {
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={!!session}><Stack.Screen name="(tabs)" /></Stack.Protected>
+      <Stack.Protected guard={!!session}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="budget" options={{ headerShown: true, title: 'Budget details' }} />
+        <Stack.Screen name="purchase-preview" options={{ headerShown: true, title: 'Purchase preview', presentation: 'modal' }} />
+        <Stack.Screen name="transaction" options={{ headerShown: true, title: 'Add transaction', presentation: 'modal' }} />
+      </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="sign-in" />
         <Stack.Screen name="sign-up" />
