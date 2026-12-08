@@ -2,13 +2,21 @@ import { Tabs } from "expo-router";
 import { Alert, Pressable, Text } from "react-native";
 import { supabase } from "../../utils/supabase";
 import { Ionicons } from "@expo/vector-icons";
+import { useState } from 'react';
+import { View } from 'react-native';
+import GlobalTransactionAction from '../../components/GlobalTransactionAction';
+import { TransactionRefreshContext } from '../../context/transactionRefresh';
 
 export default function TabsLayout() {
+  const [revision, setRevision] = useState(0);
   return (
+    <TransactionRefreshContext.Provider value={revision}>
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: "#007F7A",
         headerRight: () => (
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <GlobalTransactionAction onSaved={() => setRevision((value) => value + 1)} />
           <Pressable
             accessibilityRole="button"
             onPress={async () => {
@@ -25,6 +33,7 @@ export default function TabsLayout() {
               Sign out
             </Text>
           </Pressable>
+          </View>
         ),
       }}
     >
@@ -84,5 +93,6 @@ export default function TabsLayout() {
         }}
       />
     </Tabs>
+    </TransactionRefreshContext.Provider>
   );
 }

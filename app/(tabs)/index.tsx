@@ -14,6 +14,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import { getDashboardData } from "../../services/dashboardService";
+import { useTransactionRefresh } from '../../context/transactionRefresh';
 import { supabase } from "../../utils/supabase";
 
 type DashboardData = Awaited<ReturnType<typeof getDashboardData>>;
@@ -31,6 +32,7 @@ const formatDate = (date: string) =>
   });
 
 export default function HomeScreen() {
+  const transactionRevision = useTransactionRefresh();
   const router = useRouter();
 
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
@@ -71,7 +73,7 @@ export default function HomeScreen() {
     useCallback(() => {
       setLoading(true);
       loadDashboard();
-    }, [loadDashboard]),
+    }, [loadDashboard, transactionRevision]),
   );
 
   const onRefresh = () => {

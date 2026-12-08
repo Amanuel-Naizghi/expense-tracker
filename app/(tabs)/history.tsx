@@ -7,8 +7,10 @@ import { addCategory, getCategories } from '../../services/categoryService';
 import { addTransaction, deleteTransaction, getTransactions, updateTransaction } from '../../services/transactionService';
 import { getBillPayments } from '../../services/billService';
 import type { Category, Transaction } from '../../types/database.types';
+import { useTransactionRefresh } from '../../context/transactionRefresh';
 
 export default function HistoryScreen() {
+  const transactionRevision = useTransactionRefresh();
   const [visible, setVisible] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [linkedBill, setLinkedBill] = useState(false);
@@ -66,7 +68,7 @@ export default function HistoryScreen() {
   useFocusEffect(useCallback(() => {
     loadHistory();
     return () => { requestRef.current += 1; };
-  }, [loadHistory]));
+  }, [loadHistory, transactionRevision]));
 
   async function openDialog(transaction: Transaction | null = null) {
     setLoadError('');

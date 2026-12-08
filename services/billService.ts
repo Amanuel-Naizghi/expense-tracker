@@ -1,5 +1,6 @@
 import { supabase } from "../utils/supabase";
 import type { Bill } from "../types/database.types";
+import { calculateBillReserve } from '../utils/billReserve';
 
 export interface BillPayment {
   bill_id: string;
@@ -17,6 +18,12 @@ export async function getBillPayments(): Promise<BillPayment[]> {
   const { data, error } = await supabase.from('bill_payments').select('bill_id, due_date, transaction_id');
   if (error) throw error;
   return data ?? [];
+}
+
+// The planning module supplies the next payday; no dashboard 30-day cutoff is used.
+export async function getUnpaidBillReserve(payday: string): Promise<{ total: number; count: number }> {
+  const [bills, payments] = await Promise.all([getBills(), getBillPayments()]);
+  return calculateBillReserve(bills, payments, payday);
 }
 
 export async function payBill(id: string, dueDate: string): Promise<void> {

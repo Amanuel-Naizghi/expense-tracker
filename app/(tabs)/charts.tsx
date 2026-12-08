@@ -12,6 +12,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { BarChart, PieChart } from "react-native-gifted-charts";
 import { useFocusEffect } from "expo-router";
+import { useTransactionRefresh } from '../../context/transactionRefresh';
 
 import { supabase } from "../../utils/supabase";
 
@@ -57,6 +58,7 @@ const formatCurrency = (amount: number) =>
   }).format(amount);
 
 export default function ChartsScreen() {
+  const transactionRevision = useTransactionRefresh();
   const [selectedDate, setSelectedDate] = useState(new Date());
 
   const [summary, setSummary] = useState<MonthlySummary>({
@@ -183,7 +185,7 @@ export default function ChartsScreen() {
     useCallback(() => {
       setLoading(true);
       void loadData();
-    }, [year, month]),
+    }, [year, month, transactionRevision]),
   );
 
   const onRefresh = () => {
