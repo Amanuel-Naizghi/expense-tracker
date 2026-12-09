@@ -5,12 +5,14 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { addBill, deleteBill, editBill, getBillPayments, getBills, payBill, type BillPayment } from '../../services/billService';
 import { billSchema } from '../../schemas/bill';
 import type { Bill } from '../../types/database.types';
+import { useTransactionRefresh } from '../../context/transactionRefresh';
 
 const currency = (amount: number) => new Intl.NumberFormat('en-CA', {
   style: 'currency', currency: 'CAD',
 }).format(amount);
 
 export default function BillsScreen() {
+  const { notifyChange } = useTransactionRefresh();
   const [bills, setBills] = useState<Bill[]>([]);
   const [payments, setPayments] = useState<BillPayment[]>([]);
   const [working, setWorking] = useState(false);
@@ -54,6 +56,7 @@ export default function BillsScreen() {
     setWorking(true);
     try {
       await action();
+      notifyChange();
       await loadBills();
     } catch {
       Alert.alert('Unable to update bill', 'Please refresh and try again.');
@@ -100,6 +103,7 @@ export default function BillsScreen() {
         await addBill({ ...result.data, amount: Number(result.data.amount), category_id: null });
       }
       setShowForm(false);
+      notifyChange();
       void loadBills();
     } catch {
       setSaveError('Could not save the bill. Please try again.');

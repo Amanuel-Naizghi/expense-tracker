@@ -58,7 +58,7 @@ const formatCurrency = (amount: number) =>
   }).format(amount);
 
 export default function ChartsScreen() {
-  const transactionRevision = useTransactionRefresh();
+  const { revision: transactionRevision } = useTransactionRefresh();
   const [selectedDate, setSelectedDate] = useState(new Date());
 
   const [summary, setSummary] = useState<MonthlySummary>({

@@ -2,21 +2,23 @@ import { Tabs } from "expo-router";
 import { Alert, Pressable, Text } from "react-native";
 import { supabase } from "../../utils/supabase";
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import GlobalTransactionAction from '../../components/GlobalTransactionAction';
 import { TransactionRefreshContext } from '../../context/transactionRefresh';
 
 export default function TabsLayout() {
   const [revision, setRevision] = useState(0);
+  const notifyChange = useCallback(() => setRevision((value) => value + 1), []);
+  const refreshContext = useMemo(() => ({ revision, notifyChange }), [revision, notifyChange]);
   return (
-    <TransactionRefreshContext.Provider value={revision}>
+    <TransactionRefreshContext.Provider value={refreshContext}>
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: "#007F7A",
         headerRight: () => (
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <GlobalTransactionAction onSaved={() => setRevision((value) => value + 1)} />
+          <GlobalTransactionAction onSaved={notifyChange} />
           <Pressable
             accessibilityRole="button"
             onPress={async () => {

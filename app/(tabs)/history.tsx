@@ -10,7 +10,7 @@ import type { Category, Transaction } from '../../types/database.types';
 import { useTransactionRefresh } from '../../context/transactionRefresh';
 
 export default function HistoryScreen() {
-  const transactionRevision = useTransactionRefresh();
+  const { revision: transactionRevision, notifyChange } = useTransactionRefresh();
   const [visible, setVisible] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [linkedBill, setLinkedBill] = useState(false);
@@ -106,7 +106,7 @@ export default function HistoryScreen() {
       else await addTransaction(input);
       setVisible(false);
       setSaved(true);
-      void loadHistory();
+      notifyChange();
     } catch {
       setSaveError('Could not save the transaction. Please try again.');
     } finally {
@@ -131,7 +131,7 @@ export default function HistoryScreen() {
           await deleteTransaction(transaction.id);
           setVisible(false);
           setSaved(false);
-          void loadHistory();
+          notifyChange();
         } catch {
           setSaveError('Could not delete the transaction. Please try again.');
         } finally {

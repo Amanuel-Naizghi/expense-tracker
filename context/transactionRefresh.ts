@@ -1,5 +1,12 @@
 import { createContext, useContext } from 'react';
 
-// Screens refresh their data after a transaction is created from any tab.
-export const TransactionRefreshContext = createContext(0);
-export const useTransactionRefresh = () => useContext(TransactionRefreshContext);
+type TransactionRefresh = { revision: number; notifyChange: () => void };
+
+// This is a change signal, not a second copy of the transaction data.
+export const TransactionRefreshContext = createContext<TransactionRefresh | null>(null);
+
+export function useTransactionRefresh() {
+  const context = useContext(TransactionRefreshContext);
+  if (!context) throw new Error('useTransactionRefresh must be used within TransactionRefreshContext.Provider');
+  return context;
+}

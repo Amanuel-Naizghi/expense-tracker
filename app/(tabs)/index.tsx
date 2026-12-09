@@ -33,7 +33,7 @@ const formatDate = (date: string) =>
   });
 
 export default function HomeScreen() {
-  const transactionRevision = useTransactionRefresh();
+  const { revision: transactionRevision, notifyChange } = useTransactionRefresh();
   const router = useRouter();
 
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
@@ -191,7 +191,7 @@ export default function HomeScreen() {
         <TouchableOpacity accessibilityRole="button" style={styles.listItem} onPress={() => router.push("/purchase-preview")}>
           <Text style={styles.viewAll}>Purchase preview</Text>
         </TouchableOpacity>
-        <GlobalTransactionAction label="Add transaction" onSaved={loadDashboard} />
+        <GlobalTransactionAction label="Add transaction" onSaved={notifyChange} />
       </View>
 
       {/* Recent Transactions */}
