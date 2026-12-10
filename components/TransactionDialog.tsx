@@ -205,6 +205,11 @@ export default function TransactionDialog({ visible, categories, saving, saveErr
             )}
 
             <Text style={styles.label}>Date</Text>
+            {Platform.OS === 'web' ? (
+              <input type="date" aria-label="Date" value={values.transaction_date} disabled={saving || linkedBill}
+                onChange={(event) => update('transaction_date', event.currentTarget.value)}
+                style={{ minHeight: 48, boxSizing: 'border-box', width: '100%', border: `1px solid ${errors.transaction_date ? '#B4234C' : '#CCDAD9'}`, borderRadius: 10, padding: '0 12px', color: '#19323A', fontSize: 16 }} />
+            ) : <>
             <Pressable accessibilityRole="button" accessibilityLabel={`Date: ${values.transaction_date}`}
               accessibilityState={{ disabled: saving || linkedBill }} disabled={saving || linkedBill}
               onPress={() => setShowDatePicker(true)} style={[styles.dateButton, errors.transaction_date && styles.invalid]}>
@@ -224,6 +229,7 @@ export default function TransactionDialog({ visible, categories, saving, saveErr
               }}
             /> : null}
             {showDatePicker && Platform.OS === 'ios' ? <Pressable accessibilityRole="button" onPress={() => setShowDatePicker(false)} style={styles.cancel}><Text style={styles.cancelText}>Done</Text></Pressable> : null}
+            </>}
             {errors.transaction_date ? <Text accessibilityRole="alert" style={styles.error}>{errors.transaction_date}</Text> : null}
 
             <Text style={styles.label}>Note (optional)</Text>

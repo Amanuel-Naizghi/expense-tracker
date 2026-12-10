@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import TransactionDialog from '../../components/TransactionDialog';
 import type { TransactionFormValues } from '../../schemas/transaction';
@@ -118,11 +118,10 @@ export default function HistoryScreen() {
   function confirmDelete() {
     if (!editing || savingRef.current) return;
     const transaction = editing;
-    Alert.alert('Delete transaction?', linkedBill
+    const message = linkedBill
       ? 'This expense is linked to a bill. Deleting it will reopen that bill occurrence.'
-      : 'This transaction will be deleted.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: async () => {
+      : 'This transaction will be deleted.';
+    async function removeTransaction() {
         if (savingRef.current) return;
         savingRef.current = true;
         setSaving(true);
@@ -138,7 +137,14 @@ export default function HistoryScreen() {
           savingRef.current = false;
           setSaving(false);
         }
-      } },
+    }
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Delete transaction?\n\n${message}`)) void removeTransaction();
+      return;
+    }
+    Alert.alert('Delete transaction?', message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => { void removeTransaction(); } },
     ]);
   }
 

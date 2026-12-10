@@ -66,7 +66,10 @@ export function Field({
   return (
     <View style={{ gap: 4 }}>
       <Text style={{ fontWeight: "600" }}>{label}</Text>
-      {date && Platform.OS !== 'web' ? (
+      {date && Platform.OS === 'web' ? (
+        <input type="date" aria-label={label} value={value} onChange={(event) => onChange(event.currentTarget.value)}
+          style={{ boxSizing: 'border-box', width: '100%', minHeight: 48, border: '1px solid #809592', padding: '0 12px', borderRadius: 8, backgroundColor: 'white', fontSize: 16 }} />
+      ) : date ? (
         <>
           <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value || 'Select a date'}`}
             onPress={() => setShowPicker(true)} style={{ borderWidth: 1, borderColor: '#809592', padding: 12, minHeight: 48, borderRadius: 8, backgroundColor: 'white', justifyContent: 'center' }}>

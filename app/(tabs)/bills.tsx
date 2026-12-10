@@ -59,7 +59,8 @@ export default function BillsScreen() {
       notifyChange();
       await loadBills();
     } catch {
-      Alert.alert('Unable to update bill', 'Please refresh and try again.');
+      if (Platform.OS === 'web') window.alert('Unable to update bill. Please refresh and try again.');
+      else Alert.alert('Unable to update bill', 'Please refresh and try again.');
       await loadBills();
     } finally {
       workingRef.current = false;
@@ -68,14 +69,24 @@ export default function BillsScreen() {
   }
 
   function confirmPayment(bill: Bill) {
-    Alert.alert('Mark bill as paid?', `Record one ${currency(Number(bill.amount))} expense for ${bill.name}, due ${bill.next_due_date}?`, [
+    const message = `Record one ${currency(Number(bill.amount))} expense for ${bill.name}, due ${bill.next_due_date}?`;
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Mark bill as paid?\n\n${message}`)) void performBillAction(() => payBill(bill.id, bill.next_due_date));
+      return;
+    }
+    Alert.alert('Mark bill as paid?', message, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Mark paid', onPress: () => { void performBillAction(() => payBill(bill.id, bill.next_due_date)); } },
     ]);
   }
 
   function confirmDeletion(bill: Bill) {
-    Alert.alert('Delete bill?', 'This also deletes all expenses linked to this bill.', [
+    const message = 'This also deletes all expenses linked to this bill.';
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Delete bill?\n\n${message}`)) void performBillAction(() => deleteBill(bill.id));
+      return;
+    }
+    Alert.alert('Delete bill?', message, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => { void performBillAction(() => deleteBill(bill.id)); } },
     ]);
@@ -183,11 +194,19 @@ export default function BillsScreen() {
                 </View>
               ))}
               <Text style={styles.label}>Due date</Text>
+              {Platform.OS === 'web' ? (
+                <input type="date" aria-label="Due date" value={form.next_due_date} disabled={saving || hasPaymentHistory}
+                  onChange={(event) => {
+                    const date = event.currentTarget.value;
+                    setForm((previous) => ({ ...previous, next_due_date: date }));
+                    setFormErrors((previous) => ({ ...previous, next_due_date: undefined }));
+                  }}
+                  style={{ minHeight: 48, boxSizing: 'border-box', width: '100%', border: '1px solid #CCDAD9', borderRadius: 10, padding: '0 12px', color: '#19323A', fontSize: 16 }} />
+              ) : <>
               <Pressable accessibilityRole="button" accessibilityLabel={`Due date: ${form.next_due_date || 'Select a date'}`}
                 disabled={saving || hasPaymentHistory} accessibilityState={{ disabled: saving || hasPaymentHistory }} onPress={() => setShowDatePicker(true)} style={styles.dateButton}>
                 <Text style={styles.repeatText}>{form.next_due_date || 'Select a date'}</Text>
               </Pressable>
-              {formErrors.next_due_date ? <Text accessibilityRole="alert" style={styles.error}>{formErrors.next_due_date}</Text> : null}
               {showDatePicker ? <DateTimePicker
                 value={form.next_due_date ? new Date(Number(form.next_due_date.slice(0, 4)), Number(form.next_due_date.slice(5, 7)) - 1, Number(form.next_due_date.slice(8, 10))) : new Date()}
                 mode="date"
@@ -203,6 +222,8 @@ export default function BillsScreen() {
                 }}
               /> : null}
               {showDatePicker && Platform.OS === 'ios' ? <Pressable accessibilityRole="button" onPress={() => setShowDatePicker(false)} style={styles.retry}><Text style={styles.retryText}>Done</Text></Pressable> : null}
+              </>}
+              {formErrors.next_due_date ? <Text accessibilityRole="alert" style={styles.error}>{formErrors.next_due_date}</Text> : null}
               <Text style={styles.label}>Repeat</Text>
               <View style={styles.repeatRow}>
                 {(['once', 'weekly', 'monthly', 'yearly'] as const).map((interval) => (
